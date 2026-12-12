@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bay Area rentals map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#4a5068,#a3aac2);
+--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbef,#262e48);--brand:#1240e0;--brandInk:#ffffff;
+--water:light-dark(#cfdcff,#0d1430);--land:light-dark(#fbfbf7,#1a2034);--county:light-dark(#9aa3bf,#4a5476);
+--b1:#0d9488;--b2:#1240e0;--b3:#d97706;--b4:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0}
+header{background:var(--brand);color:var(--brandInk);padding:14px 16px 12px}
+header .in{max-width:1400px;margin:auto;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(24px,3.4vw,36px);font-weight:600}
+header p{margin:0;font-size:14px;opacity:.9}
+.bar{background:var(--zone);border-bottom:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:1400px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}
+label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+button{cursor:pointer;font-weight:500}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:1px}
+:focus-visible{outline:3px solid #6f8cff;outline-offset:2px}
+.bands{display:flex;flex-wrap:wrap;gap:6px}
+.band{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:0 10px}
+.band i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.band[aria-pressed=false]{opacity:.45}
+.notice{max-width:1400px;margin:10px auto 0;padding:10px 14px;border-radius:10px;background:light-dark(#fff4d6,#3a2c05);color:light-dark(#5a4100,#ffe39a);font-size:15px;display:none}
+.notice.on{display:block}
+main{max-width:1400px;margin:auto;padding:12px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px}
+#map{height:calc(100vh - 230px);min-height:460px;border-radius:12px;border:1px solid var(--line);background:var(--water)}
+aside{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;height:calc(100vh - 230px);min-height:460px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:auto}
+#detail{padding:16px;max-height:62%}
+#detail .empty{color:var(--mute);font-size:15px}
+#detail h2{font-size:26px;margin-bottom:4px}
+.addr{font-size:16px;font-weight:600;margin:0 0 8px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:12px 0;font-size:15px}
+.facts div span{display:block;font-size:12px;color:var(--mute)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.links a{color:var(--brand);font-weight:600;font-size:15px}
+:root[data-theme=dark] .links a{color:#8aa4ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .links a{color:#8aa4ff}}
+.sec{font-size:13px;color:var(--mute);margin:14px 0 4px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+#list{padding:0}
+#listHead{position:sticky;top:0;background:var(--zone);padding:8px 12px;font-size:14px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 12px;background:transparent;min-height:56px}
+.row:hover,.row.sel{background:var(--zone)}
+.row i{width:12px;height:12px;border-radius:50%}
+.row b{font-size:16px}.row small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row em{font-style:normal;font-size:13px;color:var(--mute)}
+.lbl{font:600 12px/1 Inter,sans-serif;color:var(--mute);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none}
+.lbl.big{font-size:14px;color:var(--ink)}
+.lbl.cty{font-size:11px;font-style:italic;font-weight:500;opacity:.8}
+.home{width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--ink)}
+.leaflet-container{background:var(--water);font-family:Inter,sans-serif}
+.leaflet-tooltip{font-size:13px}
+.leaflet-control-attribution{font-size:11px}
+.sample{display:inline-block;font-size:12px;font-weight:600;background:light-dark(#fff4d6,#3a2c05);color:light-dark(#5a4100,#ffe39a);border-radius:6px;padding:2px 6px;margin-bottom:6px}
+.pill{font:600 12px/1 Inter,sans-serif;color:#fff;background:#0b0d14;border:2px solid #fff;border-radius:12px;padding:4px 7px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer;transform:translate(-50%,-50%);display:inline-block}
+.pill.sel{outline:3px solid #6f8cff}
+.trend{display:grid;gap:3px;font-size:13px}.trend div{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;align-items:center}.trend i{display:block;height:10px;border-radius:5px;background:var(--brand)}
+footer{max-width:1400px;margin:auto;padding:0 16px 28px;font-size:13px;color:var(--mute)}
+#picking{display:none;position:absolute;z-index:999;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px}
+.mapwrap{position:relative}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#map{height:62vh;min-height:360px}aside{height:auto}#detail{max-height:none}.card#list{max-height:70vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Bay Area and beyond: rents for an April–May move</h1>
+  <p id="asof">Loading listings…</p>
+</div></header>
+
+<div class="bar"><div class="in">
+  <div class="bands" role="group" aria-label="What to show"><button type="button" class="band" id="vList" aria-pressed="true">Listings</button><button type="button" class="band" id="vTown" aria-pressed="true">Typical rent by town</button></div>
+  <label>Area<select id="fRegion"><option value="">All areas</option></select></label>
+  <label>Max rent<select id="fMax"><option value="">Any</option><option>2000</option><option>2500</option><option>3000</option><option>3500</option><option>4000</option><option>5000</option><option>6500</option></select></label>
+  <label>Bedrooms<select id="fBeds"><option value="">Any</option><option value="0">Studio+</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option></select></label>
+  <label>Baths<select id="fBaths"><option value="">Any</option><option value="1">1+</option><option value="1.5">1.5+</option><option value="2">2+</option></select></label>
+  <label>Type<select id="fType"><option value="">Any</option><option>Apartment</option><option>Condo</option><option>Townhouse</option><option>Single Family</option><option>Multi-Family</option></select></label>
+  <label>Home base<select id="fBase"></select></label>
+  <button id="pick" type="button">Pick home base on map</button>
+  <label>Within<select id="fDist"><option value="">Any distance</option><option value="2">2 miles</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="20">20 miles</option></select></label>
+  <label>Sort list<select id="fSort"><option value="dist">Closest to home base</option><option value="new">Newest first</option><option value="low">Lowest rent</option></select></label>
+  <div class="bands" id="bands" aria-label="Rent bands"></div>
+</div></div>
+
+<div class="notice" id="notice"></div>
+
+<main>
+  <div class="mapwrap"><div id="picking">Tap the map to set the home base</div><div id="map" role="application" aria-label="Map of rentals"></div></div>
+  <aside>
+    <section class="card" id="detail" aria-live="polite"><p class="empty">Click a dot on the map, or a row below, to see everything about that place.</p></section>
+    <section class="card" id="list"><div id="listHead"><span id="count">0 places</span><span id="countNote"></span></div><div id="rows"></div></section>
+  </aside>
+</main>
+<footer id="foot">Seven areas take turns refreshing, so each is updated about once a week. In busy areas the dots are a sample of the newest 500 listings; the town pills show typical rent from all of that ZIP code's listings. Distances are straight-line miles from the home base, not driving time. Listings don't state lease length or exact move-in date, so ask the agent about 6 to 12 month leases. Most April and May move-ins get listed from February on.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const BANDS=[{max:2500,c:'var(--b1)',hex:'#0d9488',t:'Under $2,500'},{max:3500,c:'var(--b2)',hex:'#1240e0',t:'$2,500–3,500'},{max:5000,c:'var(--b3)',hex:'#d97706',t:'$3,500–5,000'},{max:1e9,c:'var(--b4)',hex:'#dc2626',t:'$5,000+'}];
+const CITIES=[["San Francisco",37.7749,-122.4194,1],["Oakland",37.8044,-122.2712,1],["Berkeley",37.8716,-122.2727,1],["San Jose",37.3382,-121.8863,1],["Palo Alto",37.4419,-122.1430,1],["Fremont",37.5485,-121.9886,1],["Walnut Creek",37.9101,-122.0652,1],["San Rafael",37.9735,-122.5311,1],["Santa Rosa",38.4404,-122.7141,1],["Napa",38.2975,-122.2869,1],["Vallejo",38.1041,-122.2566,1],["San Mateo",37.5630,-122.3255,1],["Mountain View",37.3861,-122.0839,2],["Sunnyvale",37.3688,-122.0363,2],["Santa Clara",37.3541,-121.9552,2],["Cupertino",37.3230,-122.0322,2],["Redwood City",37.4852,-122.2364,2],["Daly City",37.6879,-122.4702,2],["South San Francisco",37.6547,-122.4077,2],["Hayward",37.6688,-122.0808,2],["San Leandro",37.7249,-122.1561,2],["Alameda",37.7652,-122.2416,2],["Richmond",37.9358,-122.3477,2],["Concord",37.9780,-122.0311,2],["Pleasanton",37.6624,-121.8747,2],["Dublin",37.7022,-121.9358,2],["Livermore",37.6819,-121.7680,2],["San Ramon",37.7799,-121.9780,2],["Lafayette",37.8858,-122.1180,2],["Antioch",38.0049,-121.8058,2],["Novato",38.1074,-122.5697,2],["Mill Valley",37.9060,-122.5450,2],["Sausalito",37.8591,-122.4853,2],["Petaluma",38.2324,-122.6367,2],["Half Moon Bay",37.4636,-122.4286,2],["Pacifica",37.6138,-122.4869,2],["Menlo Park",37.4530,-122.1817,2],["Milpitas",37.4323,-121.8996,2],["Los Gatos",37.2358,-121.9624,2],["Campbell",37.2872,-121.9500,2],["Burlingame",37.5841,-122.3661,2],["Emeryville",37.8313,-122.2852,2],["El Cerrito",37.9161,-122.3108,2],["Fairfield",38.2494,-122.0400,2],["Benicia",38.0494,-122.1586,2],["Martinez",38.0194,-122.1341,2],["Union City",37.5934,-122.0438,2],["Morgan Hill",37.1305,-121.6544,2],["Saratoga",37.2638,-122.0230,2],["Sacramento",38.5816,-121.4944,1],["Stockton",37.9577,-121.2908,1],["Modesto",37.6391,-120.9969,1],["Santa Cruz",36.9741,-122.0308,1],["Salinas",36.6777,-121.6555,1],["Monterey",36.6002,-121.8947,1],["Davis",38.5449,-121.7405,1],["Elk Grove",38.4088,-121.3716,2],["Tracy",37.7399,-121.4262,2],["Manteca",37.7974,-121.2161,2],["Lodi",38.1302,-121.2725,2],["Vacaville",38.3566,-121.9877,2],["Gilroy",37.0058,-121.5683,2],["Watsonville",36.9102,-121.7569,2],["Hollister",36.8525,-121.4016,2],["Roseville",38.7521,-121.2880,2],["Woodland",38.6785,-121.7733,2],["Turlock",37.4947,-120.8466,2]];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n==null?'—':'$'+Math.round(n).toLocaleString('en-US');
+const bandOf=p=>BANDS.findIndex(b=>(p??0)<b.max);
+const store={get(k,d){try{const v=localStorage.getItem('bar_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bar_'+k,JSON.stringify(v))}catch(e){}}};
+function miles(a,b,c,d){const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function day(s){if(!s)return '—';const d=new Date(s);return isNaN(d)?'—':d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}
+
+let all=[],shown=[],towns=[],markers=new Map(),selId=null,selTown=null,picking=false,isSample=false,showList=true,showTown=true;
+let base=store.get('base',{name:'San Francisco',lat:37.7749,lon:-122.4194});
+const bandOn=store.get('bands',[true,true,true,true]);
+
+const map=L.map('map',{preferCanvas:true,zoomSnap:.5,minZoom:7.5,maxZoom:17,attributionControl:true}).fitBounds([[36.6,-122.75],[38.7,-121.0]]);
+map.setMaxBounds([[35.9,-123.9],[39.4,-120.2]]);map.setMaxZoom(18);
+const canvas=L.canvas({padding:.5});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+const homeMarker=L.marker([base.lat,base.lon],{icon:L.divIcon({className:'',html:'<div class="home" title="Home base"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000,keyboard:false}).addTo(map).bindTooltip('Home base');
+const dotLayer=L.layerGroup().addTo(map);
+const townLayer=L.layerGroup().addTo(map);
+
+// base select
+const presets=CITIES.filter(c=>c[3]===1||['Mountain View','Sunnyvale','Redwood City','Pleasanton','Alameda','Elk Grove','Tracy','Vacaville','Gilroy'].includes(c[0])).sort((a,b)=>a[0].localeCompare(b[0]));
+function fillBase(){const custom=!presets.some(p=>p[0]===base.name);$('fBase').innerHTML=(custom?`<option value="__c">${esc(base.name)}</option>`:'')+presets.map(p=>`<option ${p[0]===base.name?'selected':''}>${esc(p[0])}</option>`).join('')}
+fillBase();
+$('fBase').onchange=e=>{const p=presets.find(p=>p[0]===e.target.value);if(p)setBase({name:p[0],lat:p[1],lon:p[2]},true)};
+function setBase(b,fly){base=b;store.set('base',b);homeMarker.setLatLng([b.lat,b.lon]);fillBase();if(fly)map.flyTo([b.lat,b.lon],Math.max(map.getZoom(),11),{duration:.6});render();if(selId)showDetail(all.find(l=>l.id===selId))}
+$('pick').onclick=()=>{picking=!picking;$('pick').setAttribute('aria-pressed',picking);$('picking').style.display=picking?'block':'none';map.getContainer().style.cursor=picking?'crosshair':''};
+map.on('click',e=>{if(!picking)return;picking=false;$('pick').setAttribute('aria-pressed',false);$('picking').style.display='none';map.getContainer().style.cursor='';setBase({name:'Spot picked on map',lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)},false)});
+
+// bands
+$('bands').innerHTML=BANDS.map((b,i)=>`<button type="button" class="band" data-i="${i}" aria-pressed="${bandOn[i]}"><i style="background:${b.c}"></i>${b.t}</button>`).join('');
+$('bands').onclick=e=>{const btn=e.target.closest('.band');if(!btn)return;const i=+btn.dataset.i;bandOn[i]=!bandOn[i];btn.setAttribute('aria-pressed',bandOn[i]);store.set('bands',bandOn);render()};
+
+// filters
+const F=['fRegion','fMax','fBeds','fBaths','fType','fDist','fSort'];
+const saved=store.get('filters',{});F.forEach(id=>{if(saved[id]!=null&&id!=='fRegion')$(id).value=saved[id];$(id).onchange=()=>{const o={};F.forEach(k=>o[k]=$(k).value);store.set('filters',o);render()}});
+
+$('vList').onclick=()=>{showList=!showList;$('vList').setAttribute('aria-pressed',showList);render()};
+$('vTown').onclick=()=>{showTown=!showTown;$('vTown').setAttribute('aria-pressed',showTown);render()};
+
+
+function render(){
+  const reg=$('fRegion').value,max=+$('fMax').value||Infinity,beds=$('fBeds').value,baths=$('fBaths').value,type=$('fType').value,dist=+$('fDist').value||Infinity;
+  for(const l of all)l._d=miles(base.lat,base.lon,l.latitude,l.longitude);
+  shown=(showList?all:[]).filter(l=>(!reg||l.region===reg)&&(l.price??0)<=max&&(beds===''||(l.bedrooms??0)>=+beds)&&(baths===''||(l.bathrooms??0)>=+baths)&&(!type||l.propertyType===type)&&l._d<=dist&&bandOn[bandOf(l.price)]);
+  const s=$('fSort').value;shown.sort(s==='dist'?(a,b)=>a._d-b._d:s==='low'?(a,b)=>(a.price??1e9)-(b.price??1e9):(a,b)=>String(b.listedDate||'').localeCompare(String(a.listedDate||'')));
+  dotLayer.clearLayers();markers.clear();
+  for(const l of shown){const b=BANDS[bandOf(l.price)];const m=L.circleMarker([l.latitude,l.longitude],{renderer:canvas,radius:l.id===selId?10:7,color:'#fff',weight:l.id===selId?3:1.5,fillColor:b.hex,fillOpacity:.92});
+    m.bindTooltip(`${money(l.price)} · ${l.bedrooms===0?'Studio':(l.bedrooms??'?')+' bd'}`,{direction:'top',offset:[0,-6]});m.on('click',()=>select(l.id,false));dotLayer.addLayer(m);markers.set(l.id,m)}
+  townLayer.clearLayers();
+  if(showTown)for(const t of towns){if(t.medianRent==null)continue;const mk=L.marker([t.latitude,t.longitude],{icon:L.divIcon({className:'',html:`<span class="pill${t.zip===selTown?' sel':''}" style="background:${BANDS[bandOf(t.medianRent)].hex}">${esc(t.name)} ${esc(money(t.medianRent))}</span>`,iconSize:[0,0]}),zIndexOffset:500,title:`Typical rent in ${t.name}`});mk.on('click',()=>{selTown=t.zip;selId=null;render();showTown_(t)});townLayer.addLayer(mk)}
+  $('count').textContent=`${shown.length.toLocaleString()} of ${all.length.toLocaleString()} places`;
+  $('countNote').textContent=shown.length>300?'List shows closest 300':'';
+  $('rows').innerHTML=shown.slice(0,300).map(l=>`<button type="button" class="row${l.id===selId?' sel':''}" data-id="${esc(l.id)}"><i style="background:${BANDS[bandOf(l.price)].c}"></i><span><b>${money(l.price)}</b> · ${esc(l.bedrooms===0?'Studio':(l.bedrooms??'?')+' bd')}, ${esc(l.bathrooms??'?')} ba<small>${esc(l.formattedAddress||l.city)}</small></span><em>${l._d.toFixed(1)} mi</em></button>`).join('')||'<p style="padding:12px;color:var(--mute)">No places match these filters.</p>';
+}
+$('rows').onclick=e=>{const r=e.target.closest('.row');if(r)select(r.dataset.id,true)};
+
+function select(id,fly){selId=id;selTown=null;const l=all.find(x=>x.id===id);render();showDetail(l);if(fly&&l)map.flyTo([l.latitude,l.longitude],Math.max(map.getZoom(),14),{duration:.6});const r=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);if(r)r.scrollIntoView({block:'nearest'})}
+
+function showDetail(l){
+  if(!l){$('detail').innerHTML='<p class="empty">Click a dot on the map, or a row below, to see everything about that place.</p>';return}
+  const d=miles(base.lat,base.lon,l.latitude,l.longitude);
+  const q=encodeURIComponent(l.formattedAddress||`${l.latitude},${l.longitude}`);
+  const ag=l.listingAgent||{},of=l.listingOffice||{};
+  const contact=o=>[o.name&&esc(o.name),o.phone&&`Phone ${esc(o.phone)}`,o.email&&`Email ${esc(o.email)}`,o.website&&/^https?:\/\//.test(o.website)?`<a href="${esc(o.website)}" target="_blank" rel="noopener">Website</a>`:''].filter(Boolean).join('<br>')||'—';
+  const hist=Object.entries(l.history||{}).sort((a,b)=>b[0].localeCompare(a[0])).map(([dt,h])=>`<tr><td>${esc(day(dt))}</td><td>${esc(h.event||'')}</td><td>${esc(money(h.price))}</td></tr>`).join('');
+  $('detail').innerHTML=`${isSample?'<span class="sample">Sample, not a real listing</span>':''}
+  <h2>${money(l.price)}<span style="font-size:16px;font-weight:500"> a month</span></h2>
+  <p class="addr">${esc(l.formattedAddress||'Address not given')}</p>
+  <div class="facts">
+    <div><span>Bedrooms</span>${esc(l.bedrooms===0?'Studio':l.bedrooms??'—')}</div><div><span>Bathrooms</span>${esc(l.bathrooms??'—')}</div>
+    <div><span>Size</span>${l.squareFootage?esc(l.squareFootage.toLocaleString())+' sq ft':'—'}</div><div><span>Type</span>${esc(l.propertyType||'—')}</div>
+    <div><span>From home base</span>${d.toFixed(1)} miles</div><div><span>Built</span>${esc(l.yearBuilt||'—')}</div>
+    <div><span>Listed</span>${esc(day(l.listedDate))}</div><div><span>Days on market</span>${esc(l.daysOnMarket??'—')}</div>
+    <div><span>Last seen listed</span>${esc(day(l.lastSeenDate))}</div><div><span>HOA fee</span>${l.hoa&&l.hoa.fee?esc(money(l.hoa.fee)):'—'}</div>
+    <div><span>City, county</span>${esc([l.city,l.county].filter(Boolean).join(', ')||'—')}</div><div><span>Listing source</span>${esc([l.mlsName,l.mlsNumber].filter(Boolean).join(' #')||l.listingType||'—')}</div>
+  </div>
+  <div class="links"><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${l.latitude},${l.longitude}" target="_blank" rel="noopener">Street View</a></div>
+  <p class="sec">Listing agent</p><div style="font-size:15px">${contact(ag)}</div>
+  <p class="sec">Agency</p><div style="font-size:15px">${contact(of)}</div>
+  ${hist?`<p class="sec">Price history</p><table><tbody>${hist}</tbody></table>`:''}`;
+}
+
+function showTown_(t){
+  const d=miles(base.lat,base.lon,t.latitude,t.longitude);
+  const beds=(t.byBedrooms||[]).filter(b=>b.medianRent!=null).sort((a,b)=>a.bedrooms-b.bedrooms).map(b=>`<tr><td>${b.bedrooms===0?'Studio':esc(b.bedrooms)+' bedroom'}</td><td>${esc(money(b.medianRent))}</td><td>${esc(b.totalListings??'')}</td></tr>`).join('');
+  const tr=Object.entries(t.trend||{}).filter(e=>e[1]!=null);const hi=Math.max(...tr.map(e=>e[1]),1);
+  const trend=tr.map(([m,v])=>`<div><span>${esc(m)}</span><i style="width:${Math.round(v/hi*100)}%"></i><span>${esc(money(v))}</span></div>`).join('');
+  $('detail').innerHTML=`<p class="sec" style="margin-top:0">Typical rent, ZIP ${esc(t.zip)}</p><h2>${esc(t.name)}: ${esc(money(t.medianRent))}<span style="font-size:16px;font-weight:500"> median a month</span></h2>
+  <div class="facts"><div><span>Average</span>${esc(money(t.averageRent))}</div><div><span>Range</span>${t.minRent!=null&&t.maxRent!=null?esc(money(t.minRent))+' to '+esc(money(t.maxRent)):'—'}</div>
+  <div><span>Listings counted</span>${esc(t.totalListings??'—')}</div><div><span>Typical days listed</span>${esc(t.medianDaysOnMarket??'—')}</div>
+  <div><span>Typical size</span>${t.medianSquareFootage?esc(Math.round(t.medianSquareFootage).toLocaleString())+' sq ft':'—'}</div><div><span>From home base</span>${d.toFixed(1)} miles</div>
+  <div><span>Data as of</span>${esc(day(t.lastUpdatedDate||t.fetched))}</div></div>
+  ${beds?`<p class="sec">By bedrooms (median rent, listings)</p><table><tbody>${beds}</tbody></table>`:''}
+  ${trend?`<p class="sec">Median rent by month</p><div class="trend">${trend}</div>`:''}`;
+}
+function setNotice(html){$('notice').innerHTML=html;$('notice').classList.toggle('on',!!html)}
+
+function sampleData(){ // clearly labeled demo points so the map can be tried before real data exists
+  const pts=[["Mission District",37.7599,-122.4148,3650,1,1],["Inner Sunset",37.7602,-122.4683,3100,1,1],["Noe Valley",37.7502,-122.4337,4800,2,2],["Lake Merritt, Oakland",37.8017,-122.2585,2450,1,1],["Rockridge, Oakland",37.8441,-122.2514,3400,2,1],["Downtown Berkeley",37.8700,-122.2680,2700,1,1],["Downtown Palo Alto",37.4446,-122.1617,4300,2,2],["Mountain View",37.3929,-122.0790,3300,2,2],["Willow Glen, San Jose",37.3030,-121.8990,2900,2,2],["Downtown Walnut Creek",37.9030,-122.0590,3000,2,2],["San Mateo",37.5650,-122.3220,3550,2,2],["Alameda",37.7660,-122.2470,2850,2,1],["Fremont",37.5530,-121.9800,2650,1,1],["San Rafael",37.9740,-122.5300,2950,1,1],["Pleasanton",37.6620,-121.8740,3200,2,2],["Midtown Sacramento",38.5730,-121.4800,1900,1,1],["Davis",38.5470,-121.7450,2300,2,1],["Stockton",37.9750,-121.3100,1750,2,1],["Tracy",37.7350,-121.4300,2400,3,2],["Santa Rosa",38.4450,-122.7100,2600,2,1],["Santa Cruz",36.9750,-122.0300,3300,2,1],["Salinas",36.6800,-121.6500,2500,2,2]];
+  const t=new Date();return pts.map((p,i)=>({id:'sample-'+i,formattedAddress:'Sample listing near '+p[0],city:p[0],latitude:p[1],longitude:p[2],price:p[3],bedrooms:p[4],bathrooms:p[5],propertyType:'Apartment',listedDate:new Date(t-86400000*(i+2)).toISOString(),lastSeenDate:t.toISOString(),daysOnMarket:i+2,listingAgent:{name:'Sample agent'}}));
+}
+
+async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(u+' '+r.status);return r.json()}
+(async()=>{
+  try{const data=await getJSON('listings.json');all=(data.listings||[]).filter(l=>l.latitude!=null&&l.longitude!=null);
+    const m=data.meta||{};towns=(data.towns||[]).filter(t=>t.latitude!=null);
+    const regs=m.regions||[...new Set(all.map(l=>l.region).filter(Boolean))];$('fRegion').innerHTML='<option value="">All areas</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');
+    if(all.length||towns.length){$('asof').textContent=`${all.length.toLocaleString()} places for rent · updated ${new Date(m.updated).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}`;map.attributionControl.addAttribution('Listings and rents: RentCast')}
+    else{isSample=true;all=sampleData();$('asof').textContent='Sample data until the daily listings feed is switched on';setNotice('<b>These dots are samples, not real apartments.</b> Typical rent by town also appears once the feed runs. Real Bay Area listings appear here once the daily listings feed is connected. Try the map: zoom, pick a home base, click a dot.')}
+  }catch(e){isSample=true;all=sampleData();$('asof').textContent='Sample data';setNotice('<b>These dots are samples, not real apartments.</b> The listings file could not be loaded.')}
+  render();
+})();
+}
+</script>
+</body>
+</html>
