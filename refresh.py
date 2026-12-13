@@ -5,18 +5,19 @@ Source: RentCast API (https://developers.rentcast.io)
   - listings: GET /v1/listings/rental/long-term (up to 500 per request)
   - typical rent: GET /v1/markets?zipCode=...&dataType=Rental (one ZIP per request)
 Key: env RENTCAST_API_KEY, or the file named in config "key_file".
-Network: the machine that runs this must be allowed to reach api.rentcast.io.
 
-Each run:
-  1. Picks today's region (rotates through config "regions" by date) and pulls its newest-seen listings.
-  2. If the month's request budget allows (listing calls for the rest of the month are reserved first),
-     refreshes typical rent for the stalest town in config "towns".
-  3. Merges into listings.json (listings + towns), drops listings unseen for stale_after_days.
-  4. Counts requests per month in usage.json, logs to refresh_log.txt.
-Exit 0 ok, 2 no key, 1 API error on the listing call (data left unchanged).
+Full sweeps: every sweep_every_days (10), one sweep pulls every page of active listings for all
+config "regions" (500 per request, at most max_pages_per_area pages per area). When a sweep finishes,
+its listings replace the map's listings, so delisted places drop off. A sweep that runs out of monthly
+budget, or hits an API error, saves its place (sweep.json + sweep_partial.json) and resumes on the next run;
+the map keeps the previous sweep's listings until then.
+Typical rent: one stale town per run, only if the budget left after reserving this month's
+remaining sweeps allows it.
+Hard cap: never more than monthly_request_budget requests per calendar month (counted in usage.json).
+Exit 0 ok, 2 no key, 1 API error on a listing call (data left unchanged, sweep resumes next run).
 Usage: python3 refresh.py [folder]
 """
-import calendar, json, os, sys, urllib.parse, urllib.request
+import calendar, json, math, os, sys, urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 
 API = "https://api.rentcast.io/v1"
@@ -78,50 +79,97 @@ def main(now=None):
         save(out_path, data)
         return 2
 
-    # 1. today's region
+    # 1. full sweep of every area, resumable
     regions = cfg["regions"]
-    region = regions[now.date().toordinal() % len(regions)]
-    base = {"latitude": region["latitude"], "longitude": region["longitude"], "radius": region["radius_miles"],
-            "status": "Active", "limit": 500, "includeTotalCount": "true"}
-    base.update({k: v for k, v in cfg.get("filters", {}).items() if v})
-    got, total, calls = [], None, 0
-    try:
-        for i in range(int(cfg.get("listing_calls_per_run", 1))):
-            if usage["requests"] >= budget:
-                log(folder, "Monthly request budget used up; skipping listing call.")
-                break
-            rows, t = get(key, "/listings/rental/long-term", dict(base, offset=i * 500))
-            calls += 1; usage["requests"] += 1
-            total = t if t is not None else total
-            got.extend(rows)
-            if len(rows) < 500:
-                break
-    except Exception as e:
-        save(usage_path, usage)
-        log(folder, f"Listing API error ({region['name']}): {e}. Data unchanged.")
-        return 1
-
+    every = timedelta(days=int(cfg.get("sweep_every_days", 10)))
+    max_pages = int(cfg.get("max_pages_per_area", 4))
+    state_path, part_path = os.path.join(folder, "sweep.json"), os.path.join(folder, "sweep_partial.json")
+    state = load(state_path, {})
+    sweep, last = state.get("sweep"), state.get("last_sweep")
+    est = int((last or {}).get("requests") or cfg.get("sweep_cost_estimate", 16))
+    town_room = max(0, int(cfg.get("town_requests_reserved_per_month", 3)) - usage.get("town_requests", 0))
+    due = last is None or now >= datetime.fromisoformat(last["started"]) + every
+    if sweep is None and due and budget - usage["requests"] - town_room < est:
+        log(folder, f"Sweep due but only {budget - usage['requests']} requests left this month (a sweep takes about {est}); waiting for next month.")
+    elif sweep is None and due:
+        sweep = {"started": now.isoformat(timespec="seconds"), "region_i": 0, "offset": 0, "pages_in_area": 0,
+                 "requests": 0, "totals": {}, "capped": []}
+        save(part_path, {})
+        log(folder, "Starting a full sweep of all areas.")
     by_id = {l["id"]: l for l in data.get("listings", [])}
     today = now.date().isoformat()
-    for r in got:
-        if r.get("latitude") is None or r.get("longitude") is None:
-            continue
-        rec = {k: r.get(k) for k in KEEP if r.get(k) is not None}
-        rec["region"] = region["name"]
-        rec["firstSeenByUs"] = by_id.get(r["id"], {}).get("firstSeenByUs", today)
-        by_id[r["id"]] = rec
-    cutoff = now - timedelta(days=int(cfg.get("stale_after_days", 9)))
+    calls, finished, api_error = 0, False, None
+    if sweep is not None:
+        partial = load(part_path, {})
+        while sweep["region_i"] < len(regions):
+            if usage["requests"] >= budget:
+                log(folder, "Monthly request budget used up; the sweep resumes next month.")
+                break
+            region = regions[sweep["region_i"]]
+            params = {"latitude": region["latitude"], "longitude": region["longitude"],
+                      "radius": region["radius_miles"], "status": "Active", "limit": 500,
+                      "includeTotalCount": "true", "offset": sweep["offset"]}
+            params.update({k: v for k, v in cfg.get("filters", {}).items() if v})
+            try:
+                rows, total = get(key, "/listings/rental/long-term", params)
+            except Exception as e:
+                api_error = f"{region['name']} page {sweep['pages_in_area'] + 1}: {e}"
+                break
+            calls += 1; usage["requests"] += 1; sweep["requests"] += 1; sweep["pages_in_area"] += 1
+            if total is not None:
+                sweep["totals"][region["name"]] = total
+            for r in rows or []:
+                if r.get("latitude") is None or r.get("longitude") is None or r.get("id") in partial:
+                    continue
+                rec = {k: r.get(k) for k in KEEP if r.get(k) is not None}
+                rec["region"] = region["name"]
+                partial[r["id"]] = rec
+            more = len(rows or []) >= 500 and (total is None or sweep["offset"] + 500 < total)
+            if more and sweep["pages_in_area"] >= max_pages:
+                sweep["capped"].append(region["name"]); more = False
+            if more:
+                sweep["offset"] += 500
+            else:
+                sweep["region_i"] += 1; sweep["offset"] = 0; sweep["pages_in_area"] = 0
+        if sweep["region_i"] >= len(regions):
+            finished = True
+            for i, rec in partial.items():
+                rec["firstSeenByUs"] = by_id.get(i, {}).get("firstSeenByUs", today)
+            by_id = partial
+            last = {"started": sweep["started"], "finished": now.isoformat(timespec="seconds"),
+                    "requests": sweep["requests"], "listings": len(partial), "totals": sweep["totals"],
+                    "capped": sweep["capped"]}
+            state = {"last_sweep": last}
+            if os.path.exists(part_path):
+                os.remove(part_path)
+        else:
+            state["sweep"] = sweep
+            save(part_path, partial)
+        save(state_path, state)
+    # safety net: drop anything RentCast hasn't seen for a long time (e.g. if sweeps stall)
+    cutoff = now - timedelta(days=int(cfg.get("stale_after_days", 30)))
     def fresh(l):
         try:
             return datetime.fromisoformat(l["lastSeenDate"].replace("Z", "+00:00")) >= cutoff
         except Exception:
             return False
     listings = sorted((l for l in by_id.values() if fresh(l)), key=lambda l: l.get("lastSeenDate", ""), reverse=True)
+    if api_error:
+        save(usage_path, usage)
+        log(folder, f"Listing API error ({api_error}). Map data unchanged; the sweep resumes next run.")
+        return 1
 
     # 2. typical rent for the stalest town, only with budget left after reserving listing calls
     towns = {t["zip"]: t for t in data["towns"]}
-    days_left = calendar.monthrange(now.year, now.month)[1] - now.day
-    reserve = days_left * int(cfg.get("listing_calls_per_run", 1))
+    # reserve what this month's remaining sweep work will cost (only sweeps the month can afford start)
+    reserve = max(0, est - sweep["requests"]) if (sweep is not None and not finished) else 0
+    cur = state.get("sweep") or last
+    nxt = datetime.fromisoformat(cur["started"]) + every if cur else now
+    left = budget - usage["requests"] - reserve
+    while nxt.year == now.year and nxt.month == now.month:
+        if left - town_room >= est:
+            reserve += est; left -= est
+        nxt += every
     max_age = timedelta(days=int(cfg.get("market_max_age_days", 45)))
     def age(t):
         f = towns.get(t["zip"], {}).get("fetched")
@@ -134,6 +182,7 @@ def main(now=None):
         try:
             res, _ = get(key, "/markets", {"zipCode": t["zip"], "dataType": "Rental", "historyRange": 12})
             usage["requests"] += 1; mkt_done += 1
+            usage["town_requests"] = usage.get("town_requests", 0) + 1
         except Exception as e:
             log(folder, f"Market API error for {t['name']} {t['zip']}: {e}")
             break
@@ -144,13 +193,17 @@ def main(now=None):
                            "trend": {m: (h or {}).get("medianRent") for m, h in sorted((rd.get("history") or {}).items())},
                            "fetched": now.isoformat(timespec="seconds")}
     keep_zips = {t["zip"] for t in cfg.get("towns", [])}
+    running = state.get("sweep")
     data = {"meta": {"status": "ok", "source": "RentCast", "updated": now.isoformat(timespec="seconds"),
-                     "regionThisRun": region["name"], "fetchedThisRun": len(got), "matchingAtSource": total,
+                     "lastSweep": last, "nextSweepDue": (datetime.fromisoformat(last["started"]) + every).date().isoformat() if last else None,
+                     "sweepInProgress": {"started": running["started"], "areasDone": running["region_i"], "areas": len(regions)} if running else None,
                      "regions": [r["name"] for r in regions], "requestsThisMonth": usage["requests"], "budget": budget},
             "listings": listings, "towns": [v for z, v in towns.items() if z in keep_zips]}
     save(out_path, data); save(usage_path, usage)
-    log(folder, f"OK: {region['name']}: {len(got)} fetched of {total} at source; {mkt_done} town(s) refreshed; "
-                f"{len(listings)} listings kept; {usage['requests']}/{budget} requests this month.")
+    sweep_msg = (f"sweep finished: {last['listings']} listings in {last['requests']} requests" + (f", capped: {', '.join(last['capped'])}" if last['capped'] else "")) if finished \
+        else (f"sweep in progress: {running['region_i']}/{len(regions)} areas, {running['requests']} requests so far" if running else "no sweep due")
+    log(folder, f"OK: {calls} listing request(s), {sweep_msg}; {mkt_done} town(s) refreshed; "
+                f"{len(listings)} listings on the map; {usage['requests']}/{budget} requests this month.")
     return 0
 
 

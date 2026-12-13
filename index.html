@@ -58,11 +58,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;p
 .row:hover,.row.sel{background:var(--zone)}
 .row i{width:12px;height:12px;border-radius:50%}
 .row b{font-size:16px}.row small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row em{font-style:normal;font-size:13px;color:var(--mute)}
+.row em{font-style:normal;font-size:13px;color:var(--mute);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbl{font:600 12px/1 Inter,sans-serif;color:var(--mute);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none}
 .lbl.big{font-size:14px;color:var(--ink)}
 .lbl.cty{font-size:11px;font-style:italic;font-weight:500;opacity:.8}
-.home{width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--ink)}
 .leaflet-container{background:var(--water);font-family:Inter,sans-serif}
 .leaflet-tooltip{font-size:13px}
 .leaflet-control-attribution{font-size:11px}
@@ -71,7 +70,6 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;p
 .pill.sel{outline:3px solid #6f8cff}
 .trend{display:grid;gap:3px;font-size:13px}.trend div{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;align-items:center}.trend i{display:block;height:10px;border-radius:5px;background:var(--brand)}
 footer{max-width:1400px;margin:auto;padding:0 16px 28px;font-size:13px;color:var(--mute)}
-#picking{display:none;position:absolute;z-index:999;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px}
 .mapwrap{position:relative}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#map{height:62vh;min-height:360px}aside{height:auto}#detail{max-height:none}.card#list{flex:none;max-height:70vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -90,23 +88,20 @@ footer{max-width:1400px;margin:auto;padding:0 16px 28px;font-size:13px;color:var
   <label>Bedrooms<select id="fBeds"><option value="">Any</option><option value="0">Studio+</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option></select></label>
   <label>Baths<select id="fBaths"><option value="">Any</option><option value="1">1+</option><option value="1.5">1.5+</option><option value="2">2+</option></select></label>
   <label>Type<select id="fType"><option value="">Any</option><option>Apartment</option><option>Condo</option><option>Townhouse</option><option>Single Family</option><option>Multi-Family</option></select></label>
-  <label>Home base<select id="fBase"></select></label>
-  <button id="pick" type="button">Pick home base on map</button>
-  <label>Within<select id="fDist"><option value="">Any distance</option><option value="2">2 miles</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="20">20 miles</option></select></label>
-  <label>Sort list<select id="fSort"><option value="dist">Closest to home base</option><option value="new">Newest first</option><option value="low">Lowest rent</option></select></label>
+  <label>Sort list<select id="fSort"><option value="low">Lowest rent</option><option value="new">Newest first</option></select></label>
   <div class="bands" id="bands" aria-label="Rent bands"></div>
 </div></div>
 
 <div class="notice" id="notice"></div>
 
 <main>
-  <div class="mapwrap"><div id="picking">Tap the map to set the home base</div><div id="map" role="application" aria-label="Map of rentals"></div></div>
+  <div class="mapwrap"><div id="map" role="application" aria-label="Map of rentals"></div></div>
   <aside>
-    <section class="card" id="detail" aria-live="polite"><p class="empty">Click a dot on the map, or a row below, to see everything about that place.</p></section>
+    <section class="card" id="detail" aria-live="polite"><p class="empty">Move or zoom the map to see places in that area. Click a dot, or a row below, for everything about that place.</p></section>
     <section class="card" id="list"><div id="listHead"><span id="count">0 places</span><span id="countNote"></span></div><div id="rows"></div></section>
   </aside>
 </main>
-<footer id="foot">Seven areas take turns refreshing, so each is updated about once a week. In busy areas the dots are a sample of the newest 500 listings; the town pills show typical rent from all of that ZIP code's listings. Distances are straight-line miles from the home base, not driving time. Listings don't state lease length or exact move-in date, so ask the agent about 6 to 12 month leases. Most April and May move-ins get listed from February on.</footer>
+<footer id="foot">About every 10 days the map is refilled with every active rental listing RentCast has in the seven areas, so a place can be up to about 10 days old or already taken; in the busiest areas the map holds up to 2,000 listings each. The list on the right shows the places inside the map view. Town pills show typical rent from all of that ZIP code's listings. Listings don't state lease length or exact move-in date, so ask the agent about 6 to 12 month leases. Most April and May move-ins get listed from February on.</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -121,60 +116,53 @@ const store={get(k,d){try{const v=localStorage.getItem('bar_'+k);return v==null?
 function miles(a,b,c,d){const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function day(s){if(!s)return '—';const d=new Date(s);return isNaN(d)?'—':d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}
 
-let all=[],shown=[],towns=[],markers=new Map(),selId=null,selTown=null,picking=false,isSample=false,showList=true,showTown=true;
-let base=store.get('base',{name:'San Francisco',lat:37.7749,lon:-122.4194});
+let crime=null,all=[],shown=[],towns=[],markers=new Map(),selId=null,selTown=null,isSample=false,showList=true,showTown=true;
 const bandOn=store.get('bands',[true,true,true,true]);
 
 const map=L.map('map',{preferCanvas:true,zoomSnap:.5,minZoom:7.5,maxZoom:17,attributionControl:true}).fitBounds([[36.6,-122.75],[38.7,-121.0]]);
 map.setMaxBounds([[35.9,-123.9],[39.4,-120.2]]);map.setMaxZoom(18);
 const canvas=L.canvas({padding:.5});
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-const homeMarker=L.marker([base.lat,base.lon],{icon:L.divIcon({className:'',html:'<div class="home" title="Home base"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000,keyboard:false}).addTo(map).bindTooltip('Home base');
 const dotLayer=L.layerGroup().addTo(map);
 const townLayer=L.layerGroup().addTo(map);
-
-// base select
-const presets=CITIES.filter(c=>c[3]===1||['Mountain View','Sunnyvale','Redwood City','Pleasanton','Alameda','Elk Grove','Tracy','Vacaville','Gilroy'].includes(c[0])).sort((a,b)=>a[0].localeCompare(b[0]));
-function fillBase(){const custom=!presets.some(p=>p[0]===base.name);$('fBase').innerHTML=(custom?`<option value="__c">${esc(base.name)}</option>`:'')+presets.map(p=>`<option ${p[0]===base.name?'selected':''}>${esc(p[0])}</option>`).join('')}
-fillBase();
-$('fBase').onchange=e=>{const p=presets.find(p=>p[0]===e.target.value);if(p)setBase({name:p[0],lat:p[1],lon:p[2]},true)};
-function setBase(b,fly){base=b;store.set('base',b);homeMarker.setLatLng([b.lat,b.lon]);fillBase();if(fly)map.flyTo([b.lat,b.lon],Math.max(map.getZoom(),11),{duration:.6});render();if(selId)showDetail(all.find(l=>l.id===selId))}
-$('pick').onclick=()=>{picking=!picking;$('pick').setAttribute('aria-pressed',picking);$('picking').style.display=picking?'block':'none';map.getContainer().style.cursor=picking?'crosshair':''};
-map.on('click',e=>{if(!picking)return;picking=false;$('pick').setAttribute('aria-pressed',false);$('picking').style.display='none';map.getContainer().style.cursor='';setBase({name:'Spot picked on map',lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)},false)});
 
 // bands
 $('bands').innerHTML=BANDS.map((b,i)=>`<button type="button" class="band" data-i="${i}" aria-pressed="${bandOn[i]}"><i style="background:${b.c}"></i>${b.t}</button>`).join('');
 $('bands').onclick=e=>{const btn=e.target.closest('.band');if(!btn)return;const i=+btn.dataset.i;bandOn[i]=!bandOn[i];btn.setAttribute('aria-pressed',bandOn[i]);store.set('bands',bandOn);render()};
 
 // filters
-const F=['fRegion','fMax','fBeds','fBaths','fType','fDist','fSort'];
-const saved=store.get('filters',{});F.forEach(id=>{if(saved[id]!=null&&id!=='fRegion')$(id).value=saved[id];$(id).onchange=()=>{const o={};F.forEach(k=>o[k]=$(k).value);store.set('filters',o);render()}});
+const F=['fRegion','fMax','fBeds','fBaths','fType','fSort'];
+const saved=store.get('filters',{});F.forEach(id=>{if(saved[id]!=null&&id!=='fRegion')$(id).value=saved[id];if($(id).selectedIndex<0)$(id).selectedIndex=0;$(id).onchange=()=>{const o={};F.forEach(k=>o[k]=$(k).value);store.set('filters',o);render()}});
 
 $('vList').onclick=()=>{showList=!showList;$('vList').setAttribute('aria-pressed',showList);render()};
 $('vTown').onclick=()=>{showTown=!showTown;$('vTown').setAttribute('aria-pressed',showTown);render()};
 
 
 function render(){
-  const reg=$('fRegion').value,max=+$('fMax').value||Infinity,beds=$('fBeds').value,baths=$('fBaths').value,type=$('fType').value,dist=+$('fDist').value||Infinity;
-  for(const l of all)l._d=miles(base.lat,base.lon,l.latitude,l.longitude);
-  shown=(showList?all:[]).filter(l=>(!reg||l.region===reg)&&(l.price??0)<=max&&(beds===''||(l.bedrooms??0)>=+beds)&&(baths===''||(l.bathrooms??0)>=+baths)&&(!type||l.propertyType===type)&&l._d<=dist&&bandOn[bandOf(l.price)]);
-  const s=$('fSort').value;shown.sort(s==='dist'?(a,b)=>a._d-b._d:s==='low'?(a,b)=>(a.price??1e9)-(b.price??1e9):(a,b)=>String(b.listedDate||'').localeCompare(String(a.listedDate||'')));
-  dotLayer.clearLayers();markers.clear();
+  const reg=$('fRegion').value,max=+$('fMax').value||Infinity,beds=$('fBeds').value,baths=$('fBaths').value,type=$('fType').value;
+  shown=(showList?all:[]).filter(l=>(!reg||l.region===reg)&&(l.price??0)<=max&&(beds===''||(l.bedrooms??0)>=+beds)&&(baths===''||(l.bathrooms??0)>=+baths)&&(!type||l.propertyType===type)&&bandOn[bandOf(l.price)]);
+    dotLayer.clearLayers();markers.clear();
   for(const l of shown){const b=BANDS[bandOf(l.price)];const m=L.circleMarker([l.latitude,l.longitude],{renderer:canvas,radius:l.id===selId?10:7,color:'#fff',weight:l.id===selId?3:1.5,fillColor:b.hex,fillOpacity:.92});
     m.bindTooltip(`${money(l.price)} · ${l.bedrooms===0?'Studio':(l.bedrooms??'?')+' bd'}`,{direction:'top',offset:[0,-6]});m.on('click',()=>select(l.id,false));dotLayer.addLayer(m);markers.set(l.id,m)}
   townLayer.clearLayers();
-  if(showTown)for(const t of towns){if(t.medianRent==null)continue;const mk=L.marker([t.latitude,t.longitude],{icon:L.divIcon({className:'',html:`<span class="pill${t.zip===selTown?' sel':''}" style="background:${BANDS[bandOf(t.medianRent)].hex}">${esc(t.name)} ${esc(money(t.medianRent))}</span>`,iconSize:[0,0]}),zIndexOffset:500,title:`Typical rent in ${t.name}`});mk.on('click',()=>{selTown=t.zip;selId=null;render();showTown_(t)});townLayer.addLayer(mk)}
-  $('count').textContent=`${shown.length.toLocaleString()} of ${all.length.toLocaleString()} places`;
-  $('countNote').textContent=shown.length>300?'List shows closest 300':'';
-  $('rows').innerHTML=shown.slice(0,300).map(l=>`<button type="button" class="row${l.id===selId?' sel':''}" data-id="${esc(l.id)}"><i style="background:${BANDS[bandOf(l.price)].c}"></i><span><b>${money(l.price)}</b> · ${esc(l.bedrooms===0?'Studio':(l.bedrooms??'?')+' bd')}, ${esc(l.bathrooms??'?')} ba<small>${esc(l.formattedAddress||l.city)}</small></span><em>${l._d.toFixed(1)} mi</em></button>`).join('')||'<p style="padding:12px;color:var(--mute)">No places match these filters.</p>';
+  if(showTown)for(const t of towns){if(t.medianRent==null)continue;const mk=L.marker([t.latitude,t.longitude],{icon:L.divIcon({className:'',html:`<span class="pill${t.zip===selTown?' sel':''}" style="background:${BANDS[bandOf(t.medianRent)].hex}">${esc(t.name)} ${esc(money(t.medianRent))}</span>`,iconSize:[0,0]}),zIndexOffset:500,title:`Typical rent in ${t.name}`+(crime&&crime.towns&&crime.towns[t.zip]&&crime.towns[t.zip].violentPer1000!=null?`. Crime per 1,000 residents (${crime.year}): ${crime.towns[t.zip].violentPer1000} violent, ${crime.towns[t.zip].propertyPer1000??'—'} property`:'')});mk.on('click',()=>{selTown=t.zip;selId=null;render();showTown_(t)});townLayer.addLayer(mk)}
+  renderList();
 }
+function renderList(){
+  const v=map.getBounds(),s=$('fSort').value;
+  const inView=shown.filter(l=>v.contains([l.latitude,l.longitude]));
+  inView.sort(s==='new'?(a,b)=>String(b.listedDate||'').localeCompare(String(a.listedDate||'')):(a,b)=>(a.price??1e9)-(b.price??1e9));
+  $('count').textContent=`${inView.length.toLocaleString()} ${inView.length===1?'place':'places'} in view`;
+  $('countNote').textContent=inView.length>300?(s==='new'?'List shows newest 300':'List shows lowest 300'):'';
+  $('rows').innerHTML=inView.slice(0,300).map(l=>`<button type="button" class="row${l.id===selId?' sel':''}" data-id="${esc(l.id)}"><i style="background:${BANDS[bandOf(l.price)].c}"></i><span><b>${money(l.price)}</b> · ${esc(l.bedrooms===0?'Studio':(l.bedrooms??'?')+' bd')}, ${esc(l.bathrooms??'?')} ba<small>${esc(l.formattedAddress||l.city)}</small></span><em>${esc(l.city||'')}</em></button>`).join('')||`<p style="padding:12px;color:var(--mute)">${shown.length?'No places in this part of the map. Zoom out or move the map.':'No places match these filters.'}</p>`;
+}
+map.on('moveend',()=>{if(all.length)renderList()});
 $('rows').onclick=e=>{const r=e.target.closest('.row');if(r)select(r.dataset.id,true)};
 
 function select(id,fly){selId=id;selTown=null;const l=all.find(x=>x.id===id);render();showDetail(l);if(fly&&l)map.flyTo([l.latitude,l.longitude],Math.max(map.getZoom(),14),{duration:.6});const r=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);if(r)r.scrollIntoView({block:'nearest'})}
 
 function showDetail(l){
-  if(!l){$('detail').innerHTML='<p class="empty">Click a dot on the map, or a row below, to see everything about that place.</p>';return}
-  const d=miles(base.lat,base.lon,l.latitude,l.longitude);
+  if(!l){$('detail').innerHTML='<p class="empty">Move or zoom the map to see places in that area. Click a dot, or a row below, for everything about that place.</p>';return}
   const q=encodeURIComponent(l.formattedAddress||`${l.latitude},${l.longitude}`);
   const ag=l.listingAgent||{},of=l.listingOffice||{};
   const contact=o=>[o.name&&esc(o.name),o.phone&&`Phone ${esc(o.phone)}`,o.email&&`Email ${esc(o.email)}`,o.website&&/^https?:\/\//.test(o.website)?`<a href="${esc(o.website)}" target="_blank" rel="noopener">Website</a>`:''].filter(Boolean).join('<br>')||'—';
@@ -185,7 +173,7 @@ function showDetail(l){
   <div class="facts">
     <div><span>Bedrooms</span>${esc(l.bedrooms===0?'Studio':l.bedrooms??'—')}</div><div><span>Bathrooms</span>${esc(l.bathrooms??'—')}</div>
     <div><span>Size</span>${l.squareFootage?esc(l.squareFootage.toLocaleString())+' sq ft':'—'}</div><div><span>Type</span>${esc(l.propertyType||'—')}</div>
-    <div><span>From home base</span>${d.toFixed(1)} miles</div><div><span>Built</span>${esc(l.yearBuilt||'—')}</div>
+    <div><span>Area</span>${esc(l.region||'—')}</div><div><span>Built</span>${esc(l.yearBuilt||'—')}</div>
     <div><span>Listed</span>${esc(day(l.listedDate))}</div><div><span>Days on market</span>${esc(l.daysOnMarket??'—')}</div>
     <div><span>Last seen listed</span>${esc(day(l.lastSeenDate))}</div><div><span>HOA fee</span>${l.hoa&&l.hoa.fee?esc(money(l.hoa.fee)):'—'}</div>
     <div><span>City, county</span>${esc([l.city,l.county].filter(Boolean).join(', ')||'—')}</div><div><span>Listing source</span>${esc([l.mlsName,l.mlsNumber].filter(Boolean).join(' #')||l.listingType||'—')}</div>
@@ -197,17 +185,22 @@ function showDetail(l){
 }
 
 function showTown_(t){
-  const d=miles(base.lat,base.lon,t.latitude,t.longitude);
   const beds=(t.byBedrooms||[]).filter(b=>b.medianRent!=null).sort((a,b)=>a.bedrooms-b.bedrooms).map(b=>`<tr><td>${b.bedrooms===0?'Studio':esc(b.bedrooms)+' bedroom'}</td><td>${esc(money(b.medianRent))}</td><td>${esc(b.totalListings??'')}</td></tr>`).join('');
   const tr=Object.entries(t.trend||{}).filter(e=>e[1]!=null);const hi=Math.max(...tr.map(e=>e[1]),1);
   const trend=tr.map(([m,v])=>`<div><span>${esc(m)}</span><i style="width:${Math.round(v/hi*100)}%"></i><span>${esc(money(v))}</span></div>`).join('');
   $('detail').innerHTML=`<p class="sec" style="margin-top:0">Typical rent, ZIP ${esc(t.zip)}</p><h2>${esc(t.name)}: ${esc(money(t.medianRent))}<span style="font-size:16px;font-weight:500"> median a month</span></h2>
   <div class="facts"><div><span>Average</span>${esc(money(t.averageRent))}</div><div><span>Range</span>${t.minRent!=null&&t.maxRent!=null?esc(money(t.minRent))+' to '+esc(money(t.maxRent)):'—'}</div>
   <div><span>Listings counted</span>${esc(t.totalListings??'—')}</div><div><span>Typical days listed</span>${esc(t.medianDaysOnMarket??'—')}</div>
-  <div><span>Typical size</span>${t.medianSquareFootage?esc(Math.round(t.medianSquareFootage).toLocaleString())+' sq ft':'—'}</div><div><span>From home base</span>${d.toFixed(1)} miles</div>
+  <div><span>Typical size</span>${t.medianSquareFootage?esc(Math.round(t.medianSquareFootage).toLocaleString())+' sq ft':'—'}</div>
   <div><span>Data as of</span>${esc(day(t.lastUpdatedDate||t.fetched))}</div></div>
+  ${crimeBlock(t)}
   ${beds?`<p class="sec">By bedrooms (median rent, listings)</p><table><tbody>${beds}</tbody></table>`:''}
   ${trend?`<p class="sec">Median rent by month</p><div class="trend">${trend}</div>`:''}`;
+}
+function crimeBlock(t){
+  const c=crime&&crime.towns&&crime.towns[t.zip];
+  if(!c||c.violentPer1000==null)return '';
+  return `<p class="sec">Reported crime, ${esc(crime.year)} (town average)</p><div class="facts"><div><span>Violent, per 1,000 residents</span>${esc(c.violentPer1000)}</div><div><span>Property, per 1,000 residents</span>${esc(c.propertyPer1000??'—')}</div></div><p style="font-size:13px;color:var(--mute);margin:0">Offenses reported by ${esc(c.agency||'the city police')} to the FBI. A whole-town average; it can differ a lot from block to block.</p>`;
 }
 function setNotice(html){$('notice').innerHTML=html;$('notice').classList.toggle('on',!!html)}
 
@@ -218,11 +211,12 @@ function sampleData(){ // clearly labeled demo points so the map can be tried be
 
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(u+' '+r.status);return r.json()}
 (async()=>{
+  try{crime=await getJSON('crime.json')}catch(e){crime=null}
   try{const data=await getJSON('listings.json');all=(data.listings||[]).filter(l=>l.latitude!=null&&l.longitude!=null);
     const m=data.meta||{};towns=(data.towns||[]).filter(t=>t.latitude!=null);
     const regs=m.regions||[...new Set(all.map(l=>l.region).filter(Boolean))];$('fRegion').innerHTML='<option value="">All areas</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');
-    if(all.length||towns.length){$('asof').textContent=`${all.length.toLocaleString()} places for rent · updated ${new Date(m.updated).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}`;map.attributionControl.addAttribution('Listings and rents: RentCast')}
-    else{isSample=true;all=sampleData();$('asof').textContent='Sample data until the daily listings feed is switched on';setNotice('<b>These dots are samples, not real apartments.</b> Typical rent by town also appears once the feed runs. Real Bay Area listings appear here once the daily listings feed is connected. Try the map: zoom, pick a home base, click a dot.')}
+    if(all.length||towns.length){const ls=m.lastSweep&&m.lastSweep.finished;$('asof').textContent=`${all.length.toLocaleString()} places for rent · ${ls?'listings as of '+new Date(ls).toLocaleDateString('en-US',{dateStyle:'medium'}):'updated '+new Date(m.updated).toLocaleDateString('en-US',{dateStyle:'medium'})}${m.nextSweepDue?' · next refill around '+new Date(m.nextSweepDue+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric'}):''}`;map.attributionControl.addAttribution('Listings and rents: RentCast')}
+    else{isSample=true;all=sampleData();$('asof').textContent='Sample data until the listings feed is switched on';setNotice('<b>These dots are samples, not real apartments.</b> Typical rent by town also appears once the feed runs. Real Bay Area listings appear here once the daily listings feed is connected. Try the map: move or zoom it, and the list shows the places in view. Click a dot for details.')}
   }catch(e){isSample=true;all=sampleData();$('asof').textContent='Sample data';setNotice('<b>These dots are samples, not real apartments.</b> The listings file could not be loaded.')}
   render();
 })();

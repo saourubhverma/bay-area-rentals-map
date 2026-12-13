@@ -40,12 +40,23 @@ jobs:
           if [ "$code" = "2" ]; then echo "No RentCast key yet; publishing the page as it is."; exit 0; fi
           exit $code
 
+      - name: Fetch town crime rates from the FBI (only when due, a few times a year)
+        if: github.event_name != 'push'
+        env:
+          FBI_API_KEY: ${{ secrets.FBI_API_KEY }}
+        run: |
+          set +e
+          python3 fetch_crime.py .
+          code=$?
+          if [ "$code" = "1" ]; then echo "::warning::FBI crime fetch failed; see refresh_log.txt"; fi
+          exit 0
+
       - name: Save the new data in the repository
         if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add listings.json usage.json refresh_log.txt 2>/dev/null || true
+          git add -A
           git diff --cached --quiet || git commit -m "Daily listings refresh"
           git push
 
@@ -53,6 +64,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html listings.json _site/
+          if [ -f crime.json ]; then cp crime.json _site/; fi
 
       - uses: actions/configure-pages@v5
 

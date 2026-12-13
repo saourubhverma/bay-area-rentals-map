@@ -4,29 +4,25 @@ A one-page map of places for rent from San Francisco out to Santa Rosa, Sacramen
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs every day at about 6 AM Pacific. It runs `refresh.py`, which:
+`.github/workflows/refresh.yml` runs every day at about 6 AM Pacific.
 
-- pulls the newest listings for one of 7 areas (a different area each day, so all 7 refresh every week),
-- refreshes typical rent for one town when the monthly budget allows,
-- stays inside RentCast's free plan of 50 requests a month (it stops at 48),
-- drops listings not seen for 9 days.
-
-Then it saves `listings.json` back to the repository and republishes the page.
+- **Listings (`refresh.py`):** about every 10 days it does a full sweep: every active listing in all 7 areas, 500 per request, up to 4 requests (2,000 listings) per area. When the sweep finishes, it replaces the map's listings, so places that came off the market drop off. A sweep only starts when the month has enough requests left for a whole one (plus 3 for town rents); otherwise it waits for the 1st. If an error or the budget stops it partway, it resumes on the next run and the map keeps the previous sweep until then. It never uses more than 48 of RentCast's 50 free monthly requests.
+- **Typical rent:** leftover requests refresh one town's typical rent per day, oldest first.
+- **Crime rates (`fetch_crime.py`):** when crime.json is missing or over 120 days old, it pulls each town's police department's reported violent and property offenses for the latest full year from the FBI Crime Data Explorer and shows them per 1,000 residents on the town card. Town averages, not a safety score.
 
 ## Setup
 
-1. Get a free RentCast API key (Developer plan, $0 for 50 requests a month).
-2. In this repository: Settings > Secrets and variables > Actions > New repository secret, name `RENTCAST_API_KEY`, paste the key. The key never goes in the code.
-3. Settings > Pages > Build and deployment > Source: GitHub Actions.
-4. Actions > "Refresh listings and publish" > Run workflow, to fill the map now.
-
-Until a key is set, the page shows clearly labeled sample places.
+1. RentCast key (free Developer plan) saved as the repository secret `RENTCAST_API_KEY`.
+2. FBI key: a free api.data.gov key saved as the repository secret `FBI_API_KEY`.
+3. Settings > Pages > Source: GitHub Actions.
+4. Actions > "Refresh listings and publish" > Run workflow to refresh now.
 
 ## Files
 
 - `index.html`: the page (Leaflet map, OpenStreetMap street tiles).
 - `refresh.py`, `config.json`: the daily fetch; areas, towns and budget live in `config.json`.
 - `listings.json`: the data the page reads.
-- `test_refresh_month.py`: simulates a month of daily runs against a fake RentCast to check the request budget.
+- `fetch_crime.py`: the yearly FBI crime-rate fetch.
+- `tests/`: `python3 tests/test_sweep.py .` simulates two months of sweeps against a fake RentCast (budget, resume after errors, per-area cap); `python3 tests/test_crime.py .` checks the crime math against a fake FBI response.
 
-Map data © OpenStreetMap contributors. Listings and rents from RentCast.
+Map data © OpenStreetMap contributors. Listings and rents from RentCast. Crime counts from the FBI Crime Data Explorer.
