@@ -37,9 +37,10 @@ button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:1px}
 .notice.on{display:block}
 main{max-width:1400px;margin:auto;padding:12px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px}
 #map{height:calc(100vh - 230px);min-height:460px;border-radius:12px;border:1px solid var(--line);background:var(--water)}
-aside{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;height:calc(100vh - 230px);min-height:460px}
+aside{display:flex;flex-direction:column;gap:12px;height:calc(100vh - 230px);min-height:460px}
 .card{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:auto}
-#detail{padding:16px;max-height:62%}
+#detail{padding:16px;flex:0 1 auto;max-height:60%;min-height:0}
+#list{flex:1 1 0;min-height:180px}
 #detail .empty{color:var(--mute);font-size:15px}
 #detail h2{font-size:26px;margin-bottom:4px}
 .addr{font-size:16px;font-weight:600;margin:0 0 8px}
@@ -72,7 +73,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;p
 footer{max-width:1400px;margin:auto;padding:0 16px 28px;font-size:13px;color:var(--mute)}
 #picking{display:none;position:absolute;z-index:999;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px}
 .mapwrap{position:relative}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#map{height:62vh;min-height:360px}aside{height:auto}#detail{max-height:none}.card#list{max-height:70vh}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#map{height:62vh;min-height:360px}aside{height:auto}#detail{max-height:none}.card#list{flex:none;max-height:70vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -189,7 +190,7 @@ function showDetail(l){
     <div><span>Last seen listed</span>${esc(day(l.lastSeenDate))}</div><div><span>HOA fee</span>${l.hoa&&l.hoa.fee?esc(money(l.hoa.fee)):'—'}</div>
     <div><span>City, county</span>${esc([l.city,l.county].filter(Boolean).join(', ')||'—')}</div><div><span>Listing source</span>${esc([l.mlsName,l.mlsNumber].filter(Boolean).join(' #')||l.listingType||'—')}</div>
   </div>
-  <div class="links"><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${l.latitude},${l.longitude}" target="_blank" rel="noopener">Street View</a></div>
+  <div class="links"><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${l.latitude},${l.longitude}" target="_blank" rel="noopener">Street View</a>${l.formattedAddress&&!isSample?`<a href="https://www.google.com/search?q=${encodeURIComponent('"'+l.formattedAddress+'" for rent')}" target="_blank" rel="noopener">Find listing photos</a>`:''}</div>
   <p class="sec">Listing agent</p><div style="font-size:15px">${contact(ag)}</div>
   <p class="sec">Agency</p><div style="font-size:15px">${contact(of)}</div>
   ${hist?`<p class="sec">Price history</p><table><tbody>${hist}</tbody></table>`:''}`;
