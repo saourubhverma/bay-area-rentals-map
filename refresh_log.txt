@@ -1,1 +1,4 @@
 2026-12-13T19:27:20+00:00 OK: San Francisco and Peninsula: 500 fetched of 1647 at source; 1 town(s) refreshed; 500 listings kept; 2/48 requests this month.
+2026-12-13T23:57:23+00:00 Starting a full sweep of all areas.
+2026-12-13T23:57:37+00:00 OK: 23 listing request(s), sweep finished: 8818 listings in 23 requests, capped: East Bay, Sacramento, Davis, Solano; 1 town(s) refreshed; 8818 listings on the map; 26/48 requests this month.
+2026-12-13T23:57:37+00:00 crime: no FBI key: set FBI_API_KEY. Not fetched.
