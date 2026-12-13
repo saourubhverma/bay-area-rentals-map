@@ -1,0 +1,1 @@
+2026-12-13T19:27:20+00:00 OK: San Francisco and Peninsula: 500 fetched of 1647 at source; 1 town(s) refreshed; 500 listings kept; 2/48 requests this month.
