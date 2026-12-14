@@ -1,208 +1,210 @@
 {
- "_notes": "Every sweep_every_days, one full sweep pulls every page of active listings (500 per request) for all regions, at most max_pages_per_area pages per area, and replaces the map's listings when it finishes. A sweep that runs out of monthly budget resumes next run. Leftover budget refreshes typical rent for the stalest town, one ZIP per request. Edit regions or towns freely. A sweep starts only when the month has enough requests left for a whole sweep plus town_requests_reserved_per_month town lookups; otherwise it waits for the 1st.",
- "monthly_request_budget": 48,
- "market_calls_per_run": 1,
- "market_max_age_days": 45,
- "stale_after_days": 30,
- "key_file": ".rentcast_key",
- "filters": {
-  "propertyType": "",
-  "bedrooms": "",
-  "bathrooms": "",
-  "price": ""
- },
- "regions": [
-  {
-   "name": "San Francisco and Peninsula",
-   "latitude": 37.62,
-   "longitude": -122.38,
-   "radius_miles": 15
+  "_notes": "On each sweep_days day (1st and 16th, 06:00 UTC), one full sweep pulls every page of active listings (500 per request) for all regions, at most max_pages_per_area pages per area, and replaces the map's listings when it finishes. A sweep starts only when the month has enough requests left for a whole sweep (about the last sweep's cost); otherwise it waits for the next month. A sweep that runs out of budget resumes next run. Leftover budget refreshes typical rent for the stalest towns, market_calls_per_run per run, each town at most every market_max_age_days. Edit regions or towns freely.",
+  "monthly_request_budget": 48,
+  "market_calls_per_run": 2,
+  "market_max_age_days": 180,
+  "stale_after_days": 30,
+  "key_file": ".rentcast_key",
+  "filters": {
+    "propertyType": "",
+    "bedrooms": "",
+    "bathrooms": "",
+    "price": ""
   },
-  {
-   "name": "East Bay",
-   "latitude": 37.8,
-   "longitude": -122.15,
-   "radius_miles": 15
-  },
-  {
-   "name": "South Bay",
-   "latitude": 37.33,
-   "longitude": -121.95,
-   "radius_miles": 15
-  },
-  {
-   "name": "North Bay: Marin, Sonoma, Napa",
-   "latitude": 38.25,
-   "longitude": -122.55,
-   "radius_miles": 25
-  },
-  {
-   "name": "Sacramento, Davis, Solano",
-   "latitude": 38.45,
-   "longitude": -121.75,
-   "radius_miles": 25
-  },
-  {
-   "name": "Central Valley: Tracy to Modesto",
-   "latitude": 37.8,
-   "longitude": -121.15,
-   "radius_miles": 25
-  },
-  {
-   "name": "Santa Cruz, Monterey, Gilroy",
-   "latitude": 36.85,
-   "longitude": -121.8,
-   "radius_miles": 25
-  }
- ],
- "towns": [
-  {
-   "name": "San Francisco",
-   "zip": "94110",
-   "latitude": 37.7749,
-   "longitude": -122.4194
-  },
-  {
-   "name": "Oakland",
-   "zip": "94610",
-   "latitude": 37.8044,
-   "longitude": -122.2708
-  },
-  {
-   "name": "San Jose",
-   "zip": "95126",
-   "latitude": 37.3394,
-   "longitude": -121.895
-  },
-  {
-   "name": "Palo Alto",
-   "zip": "94301",
-   "latitude": 37.4419,
-   "longitude": -122.143
-  },
-  {
-   "name": "Livermore",
-   "zip": "94550",
-   "latitude": 37.6819,
-   "longitude": -121.768
-  },
-  {
-   "name": "Antioch",
-   "zip": "94509",
-   "latitude": 38.0049,
-   "longitude": -121.8058
-  },
-  {
-   "name": "Santa Rosa",
-   "zip": "95404",
-   "latitude": 38.4405,
-   "longitude": -122.7144
-  },
-  {
-   "name": "Petaluma",
-   "zip": "94952",
-   "latitude": 38.2324,
-   "longitude": -122.6367
-  },
-  {
-   "name": "Napa",
-   "zip": "94558",
-   "latitude": 38.2971,
-   "longitude": -122.2855
-  },
-  {
-   "name": "Vallejo",
-   "zip": "94590",
-   "latitude": 38.1041,
-   "longitude": -122.2566
-  },
-  {
-   "name": "Fairfield",
-   "zip": "94533",
-   "latitude": 38.2494,
-   "longitude": -122.04
-  },
-  {
-   "name": "Vacaville",
-   "zip": "95687",
-   "latitude": 38.3566,
-   "longitude": -121.9877
-  },
-  {
-   "name": "Davis",
-   "zip": "95616",
-   "latitude": 38.5449,
-   "longitude": -121.7405
-  },
-  {
-   "name": "Sacramento",
-   "zip": "95816",
-   "latitude": 38.5816,
-   "longitude": -121.4944
-  },
-  {
-   "name": "Elk Grove",
-   "zip": "95758",
-   "latitude": 38.4088,
-   "longitude": -121.3716
-  },
-  {
-   "name": "Stockton",
-   "zip": "95207",
-   "latitude": 37.9577,
-   "longitude": -121.2908
-  },
-  {
-   "name": "Tracy",
-   "zip": "95376",
-   "latitude": 37.7399,
-   "longitude": -121.4262
-  },
-  {
-   "name": "Manteca",
-   "zip": "95336",
-   "latitude": 37.7974,
-   "longitude": -121.2161
-  },
-  {
-   "name": "Modesto",
-   "zip": "95350",
-   "latitude": 37.6391,
-   "longitude": -120.9969
-  },
-  {
-   "name": "Gilroy",
-   "zip": "95020",
-   "latitude": 37.0058,
-   "longitude": -121.5683
-  },
-  {
-   "name": "Morgan Hill",
-   "zip": "95037",
-   "latitude": 37.1305,
-   "longitude": -121.6544
-  },
-  {
-   "name": "Santa Cruz",
-   "zip": "95060",
-   "latitude": 36.9741,
-   "longitude": -122.0308
-  },
-  {
-   "name": "Salinas",
-   "zip": "93901",
-   "latitude": 36.6777,
-   "longitude": -121.6555
-  },
-  {
-   "name": "Monterey",
-   "zip": "93940",
-   "latitude": 36.6002,
-   "longitude": -121.8947
-  }
- ],
- "sweep_every_days": 10,
- "max_pages_per_area": 4,
- "sweep_cost_estimate": 16,
- "town_requests_reserved_per_month": 3
+  "regions": [
+    {
+      "name": "San Francisco and Peninsula",
+      "latitude": 37.62,
+      "longitude": -122.38,
+      "radius_miles": 15
+    },
+    {
+      "name": "East Bay",
+      "latitude": 37.8,
+      "longitude": -122.15,
+      "radius_miles": 15
+    },
+    {
+      "name": "South Bay",
+      "latitude": 37.33,
+      "longitude": -121.95,
+      "radius_miles": 15
+    },
+    {
+      "name": "North Bay: Marin, Sonoma, Napa",
+      "latitude": 38.25,
+      "longitude": -122.55,
+      "radius_miles": 25
+    },
+    {
+      "name": "Sacramento, Davis, Solano",
+      "latitude": 38.45,
+      "longitude": -121.75,
+      "radius_miles": 25
+    },
+    {
+      "name": "Central Valley: Tracy to Modesto",
+      "latitude": 37.8,
+      "longitude": -121.15,
+      "radius_miles": 25
+    },
+    {
+      "name": "Santa Cruz, Monterey, Gilroy",
+      "latitude": 36.85,
+      "longitude": -121.8,
+      "radius_miles": 25
+    }
+  ],
+  "towns": [
+    {
+      "name": "San Francisco",
+      "zip": "94110",
+      "latitude": 37.7749,
+      "longitude": -122.4194
+    },
+    {
+      "name": "Oakland",
+      "zip": "94610",
+      "latitude": 37.8044,
+      "longitude": -122.2708
+    },
+    {
+      "name": "San Jose",
+      "zip": "95126",
+      "latitude": 37.3394,
+      "longitude": -121.895
+    },
+    {
+      "name": "Palo Alto",
+      "zip": "94301",
+      "latitude": 37.4419,
+      "longitude": -122.143
+    },
+    {
+      "name": "Livermore",
+      "zip": "94550",
+      "latitude": 37.6819,
+      "longitude": -121.768
+    },
+    {
+      "name": "Antioch",
+      "zip": "94509",
+      "latitude": 38.0049,
+      "longitude": -121.8058
+    },
+    {
+      "name": "Santa Rosa",
+      "zip": "95404",
+      "latitude": 38.4405,
+      "longitude": -122.7144
+    },
+    {
+      "name": "Petaluma",
+      "zip": "94952",
+      "latitude": 38.2324,
+      "longitude": -122.6367
+    },
+    {
+      "name": "Napa",
+      "zip": "94558",
+      "latitude": 38.2971,
+      "longitude": -122.2855
+    },
+    {
+      "name": "Vallejo",
+      "zip": "94590",
+      "latitude": 38.1041,
+      "longitude": -122.2566
+    },
+    {
+      "name": "Fairfield",
+      "zip": "94533",
+      "latitude": 38.2494,
+      "longitude": -122.04
+    },
+    {
+      "name": "Vacaville",
+      "zip": "95687",
+      "latitude": 38.3566,
+      "longitude": -121.9877
+    },
+    {
+      "name": "Davis",
+      "zip": "95616",
+      "latitude": 38.5449,
+      "longitude": -121.7405
+    },
+    {
+      "name": "Sacramento",
+      "zip": "95816",
+      "latitude": 38.5816,
+      "longitude": -121.4944
+    },
+    {
+      "name": "Elk Grove",
+      "zip": "95758",
+      "latitude": 38.4088,
+      "longitude": -121.3716
+    },
+    {
+      "name": "Stockton",
+      "zip": "95207",
+      "latitude": 37.9577,
+      "longitude": -121.2908
+    },
+    {
+      "name": "Tracy",
+      "zip": "95376",
+      "latitude": 37.7399,
+      "longitude": -121.4262
+    },
+    {
+      "name": "Manteca",
+      "zip": "95336",
+      "latitude": 37.7974,
+      "longitude": -121.2161
+    },
+    {
+      "name": "Modesto",
+      "zip": "95350",
+      "latitude": 37.6391,
+      "longitude": -120.9969
+    },
+    {
+      "name": "Gilroy",
+      "zip": "95020",
+      "latitude": 37.0058,
+      "longitude": -121.5683
+    },
+    {
+      "name": "Morgan Hill",
+      "zip": "95037",
+      "latitude": 37.1305,
+      "longitude": -121.6544
+    },
+    {
+      "name": "Santa Cruz",
+      "zip": "95060",
+      "latitude": 36.9741,
+      "longitude": -122.0308
+    },
+    {
+      "name": "Salinas",
+      "zip": "93901",
+      "latitude": 36.6777,
+      "longitude": -121.6555
+    },
+    {
+      "name": "Monterey",
+      "zip": "93940",
+      "latitude": 36.6002,
+      "longitude": -121.8947
+    }
+  ],
+  "sweep_days": [
+    1,
+    16
+  ],
+  "max_pages_per_area": 4,
+  "sweep_cost_estimate": 23
 }

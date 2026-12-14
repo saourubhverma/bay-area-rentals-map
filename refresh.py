@@ -6,7 +6,7 @@ Source: RentCast API (https://developers.rentcast.io)
   - typical rent: GET /v1/markets?zipCode=...&dataType=Rental (one ZIP per request)
 Key: env RENTCAST_API_KEY, or the file named in config "key_file".
 
-Full sweeps: every sweep_every_days (10), one sweep pulls every page of active listings for all
+Full sweeps: on each config "sweep_days" day of the month (1st and 16th), one sweep pulls every page of active listings for all
 config "regions" (500 per request, at most max_pages_per_area pages per area). When a sweep finishes,
 its listings replace the map's listings, so delisted places drop off. A sweep that runs out of monthly
 budget, or hits an API error, saves its place (sweep.json + sweep_partial.json) and resumes on the next run;
@@ -57,6 +57,32 @@ def save(path, data):
     os.replace(tmp, path)
 
 
+def slot_days(cfg):
+    return sorted({max(1, min(28, int(d))) for d in cfg.get("sweep_days", [1, 16])})
+
+def last_slot(cfg, now):
+    """Most recent scheduled sweep time (06:00 UTC on a sweep day) at or before now."""
+    days = slot_days(cfg)
+    y, m = now.year, now.month
+    for _ in range(3):
+        for d in reversed(days):
+            t = datetime(y, m, d, 6, tzinfo=timezone.utc)
+            if t <= now:
+                return t
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    return None
+
+def next_slot(cfg, after):
+    """First scheduled sweep time strictly after `after`."""
+    days = slot_days(cfg)
+    y, m = after.year, after.month
+    while True:
+        for d in days:
+            t = datetime(y, m, d, 6, tzinfo=timezone.utc)
+            if t > after:
+                return t
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+
 def main(now=None):
     folder = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(__file__))
     cfg = json.load(open(os.path.join(folder, "config.json")))
@@ -81,15 +107,16 @@ def main(now=None):
 
     # 1. full sweep of every area, resumable
     regions = cfg["regions"]
-    every = timedelta(days=int(cfg.get("sweep_every_days", 10)))
     max_pages = int(cfg.get("max_pages_per_area", 4))
     state_path, part_path = os.path.join(folder, "sweep.json"), os.path.join(folder, "sweep_partial.json")
     state = load(state_path, {})
     sweep, last = state.get("sweep"), state.get("last_sweep")
     est = int((last or {}).get("requests") or cfg.get("sweep_cost_estimate", 16))
-    town_room = max(0, int(cfg.get("town_requests_reserved_per_month", 3)) - usage.get("town_requests", 0))
-    due = last is None or now >= datetime.fromisoformat(last["started"]) + every
-    if sweep is None and due and budget - usage["requests"] - town_room < est:
+    slot = last_slot(cfg, now)
+    due = last is None or (slot is not None and datetime.fromisoformat(last["started"]) < slot)
+    waiting = False
+    if sweep is None and due and budget - usage["requests"] < est:
+        waiting = True
         log(folder, f"Sweep due but only {budget - usage['requests']} requests left this month (a sweep takes about {est}); waiting for next month.")
     elif sweep is None and due:
         sweep = {"started": now.isoformat(timespec="seconds"), "region_i": 0, "offset": 0, "pages_in_area": 0,
@@ -163,13 +190,12 @@ def main(now=None):
     towns = {t["zip"]: t for t in data["towns"]}
     # reserve what this month's remaining sweep work will cost (only sweeps the month can afford start)
     reserve = max(0, est - sweep["requests"]) if (sweep is not None and not finished) else 0
-    cur = state.get("sweep") or last
-    nxt = datetime.fromisoformat(cur["started"]) + every if cur else now
     left = budget - usage["requests"] - reserve
+    nxt = next_slot(cfg, now)
     while nxt.year == now.year and nxt.month == now.month:
-        if left - town_room >= est:
+        if left >= est:
             reserve += est; left -= est
-        nxt += every
+        nxt = next_slot(cfg, nxt)
     max_age = timedelta(days=int(cfg.get("market_max_age_days", 45)))
     def age(t):
         f = towns.get(t["zip"], {}).get("fetched")
@@ -194,8 +220,15 @@ def main(now=None):
                            "fetched": now.isoformat(timespec="seconds")}
     keep_zips = {t["zip"] for t in cfg.get("towns", [])}
     running = state.get("sweep")
+    next_due = None
+    if not running:
+        next_due = next_slot(cfg, now)
+        # a sweep this month only happens if the month still has a whole sweep's worth of requests
+        if waiting or (next_due.month == now.month and budget - usage["requests"] < est):
+            y, m = (now.year, now.month + 1) if now.month < 12 else (now.year + 1, 1)
+            next_due = next_slot(cfg, datetime(y, m, 1, tzinfo=timezone.utc) - timedelta(seconds=1))
     data = {"meta": {"status": "ok", "source": "RentCast", "updated": now.isoformat(timespec="seconds"),
-                     "lastSweep": last, "nextSweepDue": (datetime.fromisoformat(last["started"]) + every).date().isoformat() if last else None,
+                     "lastSweep": last, "nextSweepDue": next_due.date().isoformat() if next_due else None,
                      "sweepInProgress": {"started": running["started"], "areasDone": running["region_i"], "areas": len(regions)} if running else None,
                      "regions": [r["name"] for r in regions], "requestsThisMonth": usage["requests"], "budget": budget},
             "listings": listings, "towns": [v for z, v in towns.items() if z in keep_zips]}
