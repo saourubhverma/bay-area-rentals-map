@@ -12,3 +12,6 @@
 2026-12-16T22:08:52+00:00 Sweep due but only 16 requests left this month (a sweep takes about 23); waiting for next month.
 2026-12-16T22:08:53+00:00 OK: 0 listing request(s), no sweep due; 2 town(s) refreshed; 8818 listings on the map; 34/48 requests this month.
 2026-12-16T22:08:53+00:00 crime: no FBI key: set FBI_API_KEY. Not fetched.
+2026-12-17T18:54:46+00:00 Sweep due but only 14 requests left this month (a sweep takes about 23); waiting for next month.
+2026-12-17T18:54:51+00:00 OK: 0 listing request(s), no sweep due; 2 town(s) refreshed; 8818 listings on the map; 36/48 requests this month.
+2026-12-17T18:54:51+00:00 crime: no FBI key: set FBI_API_KEY. Not fetched.
