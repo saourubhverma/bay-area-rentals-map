@@ -1,5 +1,5 @@
 {
-  "_notes": "On each sweep_days day (1st and 16th, 06:00 UTC), one full sweep pulls every page of active listings (500 per request) for all regions, at most max_pages_per_area pages per area, and replaces the map's listings when it finishes. A sweep starts only when the month has enough requests left for a whole sweep (about the last sweep's cost); otherwise it waits for the next month. A sweep that runs out of budget resumes next run. Leftover budget refreshes typical rent for the stalest towns, market_calls_per_run per run, each town at most every market_max_age_days. Edit regions or towns freely.",
+  "_notes": "RentCast counts requests per billing period starting on billing_day (13th, the sign-up day), and charges for requests past the plan's 50. monthly_request_budget (48) applies per billing period. On each sweep_days day (14th and 28th, 06:00 UTC, both inside one period), one full sweep pulls every page of active listings (500 per request) for all regions, at most max_pages_per_area pages per area, and replaces the map's listings when it finishes. A sweep starts only when the month has enough requests left for a whole sweep (about the last sweep's cost); otherwise it waits for the next period. A sweep that runs out of budget resumes next run. Leftover budget refreshes typical rent for the stalest towns, market_calls_per_run per run, each town at most every market_max_age_days. Edit regions or towns freely.",
   "monthly_request_budget": 48,
   "market_calls_per_run": 2,
   "market_max_age_days": 180,
@@ -202,9 +202,10 @@
     }
   ],
   "sweep_days": [
-    1,
-    16
+    14,
+    28
   ],
   "max_pages_per_area": 4,
-  "sweep_cost_estimate": 23
+  "sweep_cost_estimate": 23,
+  "billing_day": 13
 }

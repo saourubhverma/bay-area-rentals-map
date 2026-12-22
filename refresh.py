@@ -6,12 +6,13 @@ Source: RentCast API (https://developers.rentcast.io)
   - typical rent: GET /v1/markets?zipCode=...&dataType=Rental (one ZIP per request)
 Key: env RENTCAST_API_KEY, or the file named in config "key_file".
 
-Full sweeps: on each config "sweep_days" day of the month (1st and 16th), one sweep pulls every page of active listings for all
+Budget: monthly_request_budget per RentCast billing period, which starts on billing_day (13th).
+Full sweeps: on each config "sweep_days" day of the month (14th and 28th, both inside one period), one sweep pulls every page of active listings for all
 config "regions" (500 per request, at most max_pages_per_area pages per area). When a sweep finishes,
-its listings replace the map's listings, so delisted places drop off. A sweep that runs out of monthly
+its listings replace the map's listings, so delisted places drop off. A sweep that runs out of billing-period
 budget, or hits an API error, saves its place (sweep.json + sweep_partial.json) and resumes on the next run;
 the map keeps the previous sweep's listings until then.
-Typical rent: one stale town per run, only if the budget left after reserving this month's
+Typical rent: one stale town per run, only if the budget left after reserving this period's
 remaining sweeps allows it.
 Hard cap: never more than monthly_request_budget requests per calendar month (counted in usage.json).
 Exit 0 ok, 2 no key, 1 API error on a listing call (data left unchanged, sweep resumes next run).
@@ -83,6 +84,16 @@ def next_slot(cfg, after):
                 return t
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
 
+def billing_period(cfg, now):
+    """RentCast counts requests per billing period that starts on billing_day (the sign-up day), not per calendar month."""
+    day = max(1, min(28, int(cfg.get("billing_day", 1))))
+    y, m = now.year, now.month
+    if now.day < day:
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    start = datetime(y, m, day, tzinfo=timezone.utc)
+    ny, nm = (y, m + 1) if m < 12 else (y + 1, 1)
+    return start, datetime(ny, nm, day, tzinfo=timezone.utc)
+
 def main(now=None):
     folder = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(__file__))
     cfg = json.load(open(os.path.join(folder, "config.json")))
@@ -90,10 +101,14 @@ def main(now=None):
     data = load(out_path, {"listings": [], "towns": [], "meta": {}})
     data.setdefault("towns", []); data.setdefault("meta", {})
     now = now or datetime.now(timezone.utc)
-    month = now.strftime("%Y-%m")
+    p_start, p_end = billing_period(cfg, now)
+    period = p_start.date().isoformat()
     usage = load(usage_path, {})
-    if usage.get("month") != month:
-        usage = {"month": month, "requests": 0}
+    if usage.get("period") is None and usage.get("month") == p_start.strftime("%Y-%m"):
+        usage["period"] = period   # older file counted by calendar month; this month began inside the current period
+    if usage.get("period") != period:
+        usage = {"period": period, "requests": 0}
+    usage.pop("month", None)
     budget = int(cfg.get("monthly_request_budget", 48))
 
     key = os.environ.get("RENTCAST_API_KEY", "").strip()
@@ -113,11 +128,12 @@ def main(now=None):
     sweep, last = state.get("sweep"), state.get("last_sweep")
     est = int((last or {}).get("requests") or cfg.get("sweep_cost_estimate", 16))
     slot = last_slot(cfg, now)
-    due = last is None or (slot is not None and datetime.fromisoformat(last["started"]) < slot)
+    # only a sweep day inside the current billing period counts, so a missed day never spills into the next period
+    due = last is None or (slot is not None and slot >= p_start and datetime.fromisoformat(last["started"]) < slot)
     waiting = False
     if sweep is None and due and budget - usage["requests"] < est:
         waiting = True
-        log(folder, f"Sweep due but only {budget - usage['requests']} requests left this month (a sweep takes about {est}); waiting for next month.")
+        log(folder, f"Sweep due but only {budget - usage['requests']} requests left this billing period (a sweep takes about {est}); waiting for the period that starts {p_end.date().isoformat()}.")
     elif sweep is None and due:
         sweep = {"started": now.isoformat(timespec="seconds"), "region_i": 0, "offset": 0, "pages_in_area": 0,
                  "requests": 0, "totals": {}, "capped": []}
@@ -130,7 +146,7 @@ def main(now=None):
         partial = load(part_path, {})
         while sweep["region_i"] < len(regions):
             if usage["requests"] >= budget:
-                log(folder, "Monthly request budget used up; the sweep resumes next month.")
+                log(folder, "Billing-period request budget used up; the sweep resumes next period.")
                 break
             region = regions[sweep["region_i"]]
             params = {"latitude": region["latitude"], "longitude": region["longitude"],
@@ -188,11 +204,11 @@ def main(now=None):
 
     # 2. typical rent for the stalest town, only with budget left after reserving listing calls
     towns = {t["zip"]: t for t in data["towns"]}
-    # reserve what this month's remaining sweep work will cost (only sweeps the month can afford start)
+    # reserve what the remaining sweep work in this billing period will cost (only sweeps the period can afford start)
     reserve = max(0, est - sweep["requests"]) if (sweep is not None and not finished) else 0
     left = budget - usage["requests"] - reserve
     nxt = next_slot(cfg, now)
-    while nxt.year == now.year and nxt.month == now.month:
+    while nxt < p_end:
         if left >= est:
             reserve += est; left -= est
         nxt = next_slot(cfg, nxt)
@@ -223,20 +239,19 @@ def main(now=None):
     next_due = None
     if not running:
         next_due = next_slot(cfg, now)
-        # a sweep this month only happens if the month still has a whole sweep's worth of requests
-        if waiting or (next_due.month == now.month and budget - usage["requests"] < est):
-            y, m = (now.year, now.month + 1) if now.month < 12 else (now.year + 1, 1)
-            next_due = next_slot(cfg, datetime(y, m, 1, tzinfo=timezone.utc) - timedelta(seconds=1))
+        # a sweep in this billing period only happens if the period still has a whole sweep's worth of requests
+        if waiting or (next_due < p_end and budget - usage["requests"] < est):
+            next_due = next_slot(cfg, p_end)
     data = {"meta": {"status": "ok", "source": "RentCast", "updated": now.isoformat(timespec="seconds"),
                      "lastSweep": last, "nextSweepDue": next_due.date().isoformat() if next_due else None,
                      "sweepInProgress": {"started": running["started"], "areasDone": running["region_i"], "areas": len(regions)} if running else None,
-                     "regions": [r["name"] for r in regions], "requestsThisMonth": usage["requests"], "budget": budget},
+                     "regions": [r["name"] for r in regions], "requestsThisMonth": usage["requests"], "budget": budget, "billingPeriodEnds": p_end.date().isoformat()},
             "listings": listings, "towns": [v for z, v in towns.items() if z in keep_zips]}
     save(out_path, data); save(usage_path, usage)
     sweep_msg = (f"sweep finished: {last['listings']} listings in {last['requests']} requests" + (f", capped: {', '.join(last['capped'])}" if last['capped'] else "")) if finished \
         else (f"sweep in progress: {running['region_i']}/{len(regions)} areas, {running['requests']} requests so far" if running else "no sweep due")
     log(folder, f"OK: {calls} listing request(s), {sweep_msg}; {mkt_done} town(s) refreshed; "
-                f"{len(listings)} listings on the map; {usage['requests']}/{budget} requests this month.")
+                f"{len(listings)} listings on the map; {usage['requests']}/{budget} requests this billing period (ends {p_end.date().isoformat()}).")
     return 0
 
 
