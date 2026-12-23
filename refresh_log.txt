@@ -30,3 +30,6 @@
 2026-12-22T20:18:31+00:00 Sweep due but only 4 requests left this billing period (a sweep takes about 23); waiting for the period that starts 2027-01-13.
 2026-12-22T20:18:32+00:00 OK: 0 listing request(s), no sweep due; 2 town(s) refreshed; 8818 listings on the map; 46/48 requests this billing period (ends 2027-01-13).
 2026-12-22T20:18:32+00:00 crime: no FBI key: set FBI_API_KEY. Not fetched.
+2026-12-23T19:52:01+00:00 Sweep due but only 2 requests left this billing period (a sweep takes about 23); waiting for the period that starts 2027-01-13.
+2026-12-23T19:52:02+00:00 OK: 0 listing request(s), no sweep due; 2 town(s) refreshed; 8818 listings on the map; 48/48 requests this billing period (ends 2027-01-13).
+2026-12-23T19:52:02+00:00 crime: no FBI key: set FBI_API_KEY. Not fetched.
